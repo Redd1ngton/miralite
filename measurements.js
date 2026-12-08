@@ -47,55 +47,6 @@ function exportManifest(){const records=includedMeasurements();if(!records.lengt
 reportGroups=()=>includedMeasurements().flatMap(r=>unitReportGroups(snapshotForMeasurement(r),measurementTitle(r)));
 reportBody=photoData=>{const records=includedMeasurements();return `<h1>Замірник Lite — об’єкт</h1><p><b>Об’єкт:</b> ${esc(state.object)}<br>${geoOK(state.geo)?`<b>Геомітка:</b> <a href="${esc(mapUrl(state.geo))}">${state.geo.lat}, ${state.geo.lng}</a><br>`:''}<b>Замовник:</b> ${esc(state.meta.client)}<br><b>Телефон:</b> ${esc(state.meta.phone)}<br><b>Заміри провів:</b> ${esc(state.meta.manager)}</p><p>Розміри в мм. Замірів: ${records.length}.</p>${records.map(r=>`<section><h2>${esc(measurementTitle(r))}</h2><p>ID: ${esc(r.id)}</p>${unitReportGroups(snapshotForMeasurement(r),'').map(([title,data])=>`<h3>${esc(title.replace(/^ · /,''))}</h3><table>${Object.entries(data).filter(([k])=>k!=='side'||data.type==='sliding').map(([k,v])=>`<tr><td>${esc(({...labels,direction:'Відкривання',model:'Модель'})[k]||k)}</td><td>${esc(format(k,v))}</td></tr>`).join('')}</table>`).join('')}${photoData.filter(p=>p.measurementId===r.id).map(p=>`<figure><img src="${p.data}" alt="${esc(p.caption||'Фото заміру')}"><figcaption>${esc(photoTitle(p))}</figcaption></figure>`).join('')}</section>`).join('')}${state.sketch.length?'<h2>Схема огородження · без масштабу</h2>'+sketchSVG():''}`};
 $('#export').onclick=()=>{if(!photoReady){$('#status').textContent='Зачекайте, завантажуємо збережені фото.';return}try{download(new Blob([JSON.stringify(exportManifest(),null,2)],{type:'application/json'}),'zamiry-'+new Date().toISOString().slice(0,10)+'.json')}catch(e){$('#status').textContent=e.message}};
-async function createFenceGroupPDF(records,ownPhotos){
- const doc=await PDFLib.PDFDocument.create(),page=doc.addPage([841.89,595.28]),height=page.getHeight();
- const rows=[];
- for(const r of records){
-  const d=r.data||{},type=r.type;
-  if(type==='section')rows.push({kind:measurementTitle(r),width:d.width,height:d.height,color:d.color,extra:[d.details?.segment,d.details?.length?d.details.length+' мм':'',d.details?.series,d.details?.material,d.details?.base?'Підмуровка '+d.details.base+' мм':''].filter(Boolean).join(' · '),note:d.note||''});
-  else if(type==='fenceGate')rows.push({kind:'Ворота огородження '+(r.index+1),width:d.width,height:d.height,color:d.color,extra:[format('type',d.type),d.type==='sliding'?format('side',d.side):'',d.automatic?'Автоматика':''].filter(Boolean).join(' · '),note:d.note||''});
-  else if(type==='wicket')rows.push({kind:'Хвіртка '+(r.index+1),width:d.width,height:d.height,color:d.color,extra:d.automatic?'Автоматика':'',note:d.note||''});
- }
- const line=(x1,y1,x2,y2,w=.45)=>page.drawLine({start:{x:x1,y:height-y1},end:{x:x2,y:height-y2},thickness:w,color:PDFLib.rgb(.68,.72,.67)});
- await pdfText(doc,page,'БЛАНК ЗАМІРІВ — ОГОРОДЖЕННЯ',30,20,500,16);
- await pdfText(doc,page,'Об’єкт: '+(state.object||'—'),30,47,360,9);
- await pdfText(doc,page,'Замовник: '+(state.meta.client||'—')+'   Телефон: '+(state.meta.phone||'—'),30,64,500,8);
- await pdfText(doc,page,'Заміри провів: '+(state.meta.manager||'—')+'   Дата: '+new Date().toLocaleDateString('uk-UA'),30,80,500,8);
- const x=[30,154,218,282,340,442,535],top=108;
- const available=360,rowH=Math.max(8,Math.min(18,available/(rows.length+1)));
- const bottom=top+rowH*(rows.length+1);
- for(const xx of x)line(xx,top,xx,bottom);
- line(x[0],top,x[x.length-1],top,1);
- line(x[0],top+rowH,x[x.length-1],top+rowH,1);
- const heads=['Елемент','Ширина','Висота','Колір','Тип / параметри','Примітка'];
- for(let i=0;i<heads.length;i++)await pdfText(doc,page,heads[i],x[i]+3,top+3,x[i+1]-x[i]-6,Math.min(8,rowH*.55));
- rows.forEach((r,i)=>{const y=top+rowH*(i+1);line(x[0],y+rowH,x[x.length-1],y+rowH,.35)});
- for(let i=0;i<rows.length;i++){
-  const r=rows[i],y=top+rowH*(i+1)+2,size=Math.max(5.2,Math.min(8,rowH*.48));
-  for(const [j,v] of [[0,r.kind],[1,r.width],[2,r.height],[3,r.color],[4,r.extra],[5,r.note]])await pdfText(doc,page,v||'—',x[j]+3,y,x[j+1]-x[j]-6,size);
- }
- await pdfText(doc,page,'Схема розміщення (умовна, без масштабу)',555,108,255,9);
- if(state.sketch.length){
-  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(sketchSVG(state.sketch));await img.decode();
-  const c=document.createElement('canvas');c.width=1200;c.height=800;c.getContext('2d').drawImage(img,0,0,1200,800);
-  const image=await doc.embedPng(c.toDataURL('image/png'));page.drawImage(image,{x:555,y:height-132-180,width:255,height:170});
- }else{
-  await pdfText(doc,page,'Схему не додано',555,132,250,8);
- }
- const fenceDetails={...state.fenceDetails};for(const r of records)Object.assign(fenceDetails,r.details||{});
- const detailRows=[...Object.entries(state.details.common||{}).map(([k,v])=>{const f=detailSchema.common.find(x=>x.id===k);return [f?.label||k,v]}),...Object.entries(fenceDetails).map(([k,v])=>{const f=detailSchema.fence.find(x=>x.id===k);return [f?.label||k,v]})];
- const detailText=detailRows.filter(([,v])=>v!==''&&v!==null&&v!==undefined).map(([k,v])=>k+': '+format(k,v)).join('   ·   ');
- await pdfText(doc,page,'Додаткові параметри: '+(detailText||'—'),30,top+available+22,780,7);
- const sectionText=records.filter(r=>r.type==='section').map((r,i)=>{const vals=sectionDetails.filter(([id])=>r.data.details?.[id]).map(([id,label])=>label+': '+r.data.details[id]);return vals.length?'Секція '+(i+1)+': '+vals.join(', '):''}).filter(Boolean).join('   |   ');
- if(sectionText)await pdfText(doc,page,sectionText,30,top+available+38,780,6.5);
- if(state.geo&&geoOK(state.geo))await pdfText(doc,page,'GPS: '+state.geo.lat+', '+state.geo.lng,555,80,250,7);
- for(const photo of ownPhotos){
-  const p=doc.addPage([595.28,841.89]);await pdfText(doc,p,'Огородження · '+(photo.caption||photo.name),35,25,525,11);
-  const img=await doc.embedJpg(await photo.blob.arrayBuffer()),scale=Math.min(525/img.width,730/img.height);
-  p.drawImage(img,{x:(595.28-img.width*scale)/2,y:40,width:img.width*scale,height:img.height*scale});
- }
- return doc.save();
-}
 async function createCategoryPDF(key,records){
  const merged=await PDFLib.PDFDocument.create();
  for(const r of records){
@@ -113,7 +64,11 @@ $('#prepare').onclick=async()=>{
   const keys=['garage','industrial','fence','door'].filter(k=>records.some(r=>unitCategory(r.type)===k));
   for(const key of keys){
    const groupRecords=records.filter(r=>unitCategory(r.type)===key);
-   const bytes=key==='fence'?await createFenceGroupPDF(groupRecords,photos.filter(p=>groupRecords.some(r=>r.id===p.measurementId))):await createCategoryPDF(key,groupRecords);
+   let bytes;
+    if(key==='fence'){
+     const combined=fresh();combined.tab='fence';combined.object=state.object;combined.geo=state.geo?copy(state.geo):null;combined.meta=copy(state.meta);combined.details=copy(state.details);combined.fenceGate=copy(groupRecords.find(r=>r.type==='fenceGate')?.data||blankMeasurementData('fenceGate'));combined.wicket=copy(groupRecords.find(r=>r.type==='wicket')?.data||blankMeasurementData('wicket'));combined.sections=groupRecords.filter(r=>r.type==='section').map(r=>copy(r.data));combined.sketch=copy(state.sketch);combined.details.fence=copy(state.fenceDetails);
+     bytes=await createUnitPDF(combined,photos.filter(p=>groupRecords.some(r=>r.id===p.measurementId)),'Огородження');
+    }else bytes=await createCategoryPDF(key,groupRecords);
    zip.file('бланки/'+groupNames[key]+'.pdf',bytes);groupFiles.push({key,bytes});
    const source=await PDFLib.PDFDocument.load(bytes);for(const p of await merged.copyPages(source,source.getPageIndices()))merged.addPage(p);
   }
