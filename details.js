@@ -88,7 +88,7 @@ async function fillDetailPDF(doc,pages,key,target=state){const state=target;ensu
  await write(common.measured,[190,936,105,1]);await write(state.meta.manager,[191,975,123,1]);await write(common.representative,[526,975,147,1]);await write(common.logistics,[305,1013,113,1]);await write(common.kvr,[563,1013,144,1]);
  }
  if(key==='fence'){
- const drive=d.drive||(state.fenceGate.automatic?'Автоматика':'');if(drive)await write('×',[712,(state.fenceGate.type==='sliding'?435:298)+['Ручні','Підготовка','Автоматика'].indexOf(drive)*17,10],9);
+ const drive=state.fenceGate.drive||d.drive||(state.fenceGate.automatic?'automatic':'');const driveIndex=({manual:0,preparation:1,automatic:2,'Ручні':0,'Підготовка':1,'Автоматика':2})[drive];if(Number.isInteger(driveIndex))await write('×',[712,(state.fenceGate.type==='sliding'?435:298)+driveIndex*17,10],9);
  const xs={segment:[110,12],length:[129,43],posts:[230,43],aw:[280,26],otherWidth:[395,54],otherHeight:[474,40],material:[522,72],series:[618,39],base:[664,39]};for(const [i,s] of state.sections.slice(0,6).entries())for(const [id,[x,w]] of Object.entries(xs)){if(id==='segment'&&i<4)continue;if(s.details[id]&&['posts','aw','otherWidth'].includes(id)){pages[0].drawRectangle({x:x/1.3,y:pages[0].getHeight()-(869+i*17+11)/1.3,width:w/1.3,height:12/1.3,color:PDFLib.rgb(1,1,1)})}await write(s.details[id],[x,869+i*17,w],7);}
  }
 }
