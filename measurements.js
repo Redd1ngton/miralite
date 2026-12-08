@@ -66,7 +66,7 @@ $('#prepare').onclick=async()=>{
    const groupRecords=records.filter(r=>unitCategory(r.type)===key);
    let bytes;
     if(key==='fence'){
-     const combined=fresh();combined.tab='fence';combined.object=state.object;combined.geo=state.geo?copy(state.geo):null;combined.meta=copy(state.meta);combined.details=copy(state.details);combined.fenceGate=copy(groupRecords.find(r=>r.type==='fenceGate')?.data||blankMeasurementData('fenceGate'));combined.wicket=copy(groupRecords.find(r=>r.type==='wicket')?.data||blankMeasurementData('wicket'));combined.sections=groupRecords.filter(r=>r.type==='section').map(r=>copy(r.data));combined.sketch=copy(state.sketch);combined.details.fence=copy(state.fenceDetails);
+     const combined=fresh();combined.tab='fence';combined.object=state.object;combined.geo=state.geo?copy(state.geo):null;combined.meta=copy(state.meta);combined.details=copy(state.details);combined.fenceGate=copy(groupRecords.find(r=>r.type==='fenceGate')?.data||blankMeasurementData('fenceGate'));combined.wicket=copy(groupRecords.find(r=>r.type==='wicket')?.data||blankMeasurementData('wicket'));combined.sections=groupRecords.filter(r=>r.type==='section').map(r=>copy(r.data));combined.sketch=copy(state.sketch);combined.details.fence=copy(state.fenceDetails);for(const record of groupRecords)Object.assign(combined.details.fence,record.details||{});
      bytes=await createUnitPDF(combined,photos.filter(p=>groupRecords.some(r=>r.id===p.measurementId)),'Огородження');
     }else bytes=await createCategoryPDF(key,groupRecords);
    zip.file('бланки/'+groupNames[key]+'.pdf',bytes);groupFiles.push({key,bytes});
